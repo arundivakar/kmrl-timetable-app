@@ -206,6 +206,12 @@ object AppUpdateManager {
     fun getChangelogForVersion(version: String): String {
         val clean = version.trim().trimStart('v', 'V')
         return when {
+            clean.startsWith("5.4.2") -> """
+                • Correct platforms: PF 01 for trains to Aluva, PF 02 for trains to Tripunithura
+                • Live tracker follows the right trip for trains that run past midnight
+                • Alarms for stops after midnight ring at the right time
+                • Clearer light and dark themes
+            """.trimIndent()
             clean.startsWith("5.4.1") -> """
                 • Lock Screen Alarm Wake-Up: Alarms now wake up device from sleep and display over lock screen
                 • Hardware AlarmClock: Uses AlarmManager.setAlarmClock to prevent Doze/battery saver delays
@@ -241,6 +247,19 @@ object AppUpdateManager {
      * Full version changelog history with release download URLs and metadata for the in-app releases section.
      */
     fun getChangelogHistory(): List<VersionChangelogEntry> = listOf(
+        VersionChangelogEntry(
+            version = "v5.4.2",
+            date = "December 2026",
+            title = "Platform & Overnight Tracking Fixes",
+            downloadUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/download/v5.4.2/KMRL_Timetable_v5.4.2_Release.apk",
+            releasePageUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/tag/v5.4.2",
+            changes = listOf(
+                "Correct platforms: PF 01 for trains to Aluva, PF 02 for trains to Tripunithura",
+                "Live tracker follows the right trip for trains that run past midnight",
+                "Alarms for stops after midnight ring at the right time",
+                "Clearer light and dark themes"
+            )
+        ),
         VersionChangelogEntry(
             version = "v5.4.1",
             date = "22 October 2026",

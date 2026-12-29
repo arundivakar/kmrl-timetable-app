@@ -5,6 +5,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [v5.4.2] — Unreleased
+
+### 🚇 Fixed — Platforms, Overnight Trips & Alarms
+- **Platform Numbers**: PF 01 is now always DOWN (Tripunithura → Aluva) and PF 02 always UP (Aluva → Tripunithura). They were swapped in the live tracker, alarm dialogs, lock screen alarm and notification.
+- **Overnight Trips**: The live tracker follows the trip that is actually running for trains whose last trip crosses midnight (e.g. Train 05 Monday–Saturday, Train 07 Sunday), and keeps following it after midnight.
+- **Alarms After Midnight**: An alarm set in the evening for a stop after midnight now rings at the right time instead of immediately.
+
+### 🎨 Improved
+- Clearer light and dark theme contrast, station picker, result cards, admin tabs and status bar.
+
+---
+
 ## [v5.4.1] — 2026-10-22
 
 ### 📱 Fixed & Enhanced — Lock Screen Alarm Wake-Up & Battery Optimization
