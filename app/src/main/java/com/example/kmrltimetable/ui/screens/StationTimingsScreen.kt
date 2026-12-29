@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ import com.example.kmrltimetable.ui.components.getCountdownMillis
 import com.example.kmrltimetable.ui.components.getCountdownFormattedMins
 import com.example.kmrltimetable.ui.components.isTrainValidUpcoming
 import com.example.kmrltimetable.ui.components.isRevenueService
+import com.example.kmrltimetable.ui.components.nonRevenueText
 import com.example.kmrltimetable.ui.stations.DirectionFilter
 import com.example.kmrltimetable.ui.stations.StationTimingsViewModel
 import com.example.kmrltimetable.ui.stations.TrainFilter
@@ -241,7 +243,7 @@ fun StationTimingsScreen(
                                             dirLabel = dirLabel,
                                             currentTime = currentTime,
                                             isTomorrow = uiState.isTomorrow,
-                                            accent = if (idx % 2 == 0) KmrlTeal else KmrlLime,
+                                            accent = if (idx % 2 == 0) KmrlTeal else MaterialTheme.colorScheme.limeAccent,
                                             isArrival = isArrival
                                         )
                                     }
@@ -255,7 +257,7 @@ fun StationTimingsScreen(
                             val dirLabel = if (isTpht) "Arrival at TPHT" else "Towards TPHT"
 
                             item {
-                                DirectionSectionHeader(sectionTitle, tphtList.size, KmrlLime)
+                                DirectionSectionHeader(sectionTitle, tphtList.size, MaterialTheme.colorScheme.limeAccent)
                             }
                             if (tphtList.isEmpty()) {
                                 item { NoTrainsInDirection(if (isTpht) "No upcoming arrivals at TPHT" else "No upcoming trains towards TPHT") }
@@ -277,7 +279,7 @@ fun StationTimingsScreen(
                                             dirLabel = dirLabel,
                                             currentTime = currentTime,
                                             isTomorrow = uiState.isTomorrow,
-                                            accent = if (idx % 2 == 0) KmrlLime else KmrlTeal,
+                                            accent = if (idx % 2 == 0) MaterialTheme.colorScheme.limeAccent else KmrlTeal,
                                             isArrival = isArrival
                                         )
                                     }
@@ -519,7 +521,7 @@ private fun StationTrainRow(
     val isRev = isRevenueService(train.terminalDepartureTime, train.departureTime, isSunday)
 
     val containerBg = if (!isRev) {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.surface)
     } else {
         MaterialTheme.colorScheme.surface
     }
@@ -534,7 +536,7 @@ private fun StationTrainRow(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = containerBg),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -542,9 +544,9 @@ private fun StationTrainRow(
             .border(
                 1.dp,
                 if (!isRev) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant,
-                RoundedCornerShape(8.dp)
+                RoundedCornerShape(12.dp)
             ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isRev) 1.dp else 0.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Box(modifier = Modifier.width(5.dp).fillMaxHeight().background(barColor))
@@ -584,7 +586,7 @@ private fun StationTrainRow(
                             Text(
                                 "NON-REVENUE",
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                color = Color(0xFFE65100),
+                                color = nonRevenueText(),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp

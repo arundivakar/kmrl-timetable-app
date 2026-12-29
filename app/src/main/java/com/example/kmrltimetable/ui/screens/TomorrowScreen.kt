@@ -17,6 +17,8 @@ import com.example.kmrltimetable.ui.TimetableViewModel
 import com.example.kmrltimetable.ui.components.*
 import com.example.kmrltimetable.ui.theme.KmrlTeal
 import java.util.Date
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 @Composable
 fun TomorrowScreen(
@@ -35,7 +37,12 @@ fun TomorrowScreen(
         viewModel.refreshUpcomingTrains()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 24.dp)
+    ) {
         HeaderBlock(
             currentTime = tomorrowDate,
             isTomorrow = true,
@@ -80,7 +87,8 @@ fun TomorrowScreen(
         }
 
         if (uiState.isLoading) {
-            Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = KmrlTeal)
             }
         }

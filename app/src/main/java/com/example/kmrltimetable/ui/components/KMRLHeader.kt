@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Menu
@@ -72,7 +71,7 @@ fun HeaderBlock(
                 // Headline Text
                 val logoText = buildAnnotatedString {
                     withStyle(style = SpanStyle(color = KmrlTeal, fontWeight = FontWeight.Bold)) { append("KMRL ") }
-                    withStyle(style = SpanStyle(color = KmrlLime, fontWeight = FontWeight.Bold)) { append("TRAIN FINDER") }
+                    withStyle(style = SpanStyle(color = MaterialTheme.colorScheme.limeAccent, fontWeight = FontWeight.Bold)) { append("TRAIN FINDER") }
                 }
                 Text(text = logoText, fontSize = 18.sp, letterSpacing = 0.5.sp)
             }
@@ -112,8 +111,8 @@ fun HeaderBlock(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val dateFormat = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.US)
-            val timeFormat = SimpleDateFormat("HH:mm", Locale.US)
+            val dateFormat = remember { SimpleDateFormat("EEEE, d MMMM yyyy", Locale.US) }
+            val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.US) }
             
             if (isTomorrow) {
                 Column {
@@ -122,7 +121,7 @@ fun HeaderBlock(
                 }
             } else {
                 Text(dateFormat.format(currentTime), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
-                Text(timeFormat.format(currentTime), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
+                Text(timeFormat.format(currentTime), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = KmrlTeal)
             }
         }
     }
@@ -144,11 +143,9 @@ fun TimetableStatusCard(timetableName: String) {
             Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = KmrlTeal, modifier = Modifier.size(24.dp))
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Timetable: $timetableName", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                val updateDateStr = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US).format(Date())
-                Text("Updated: $updateDateStr", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Active timetable", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(timetableName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -183,7 +180,7 @@ fun AboutAppDialog(
                 Column {
                     val titleText = buildAnnotatedString {
                         withStyle(style = SpanStyle(color = KmrlTeal, fontWeight = FontWeight.Bold)) { append("KMRL ") }
-                        withStyle(style = SpanStyle(color = KmrlLime, fontWeight = FontWeight.Bold)) { append("TRAIN FINDER") }
+                        withStyle(style = SpanStyle(color = MaterialTheme.colorScheme.limeAccent, fontWeight = FontWeight.Bold)) { append("TRAIN FINDER") }
                     }
                     Text(text = titleText, fontSize = 17.sp)
                     Surface(

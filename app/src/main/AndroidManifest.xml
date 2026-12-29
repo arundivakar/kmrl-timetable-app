@@ -38,7 +38,7 @@
             android:showForAllUsers="true"
             android:launchMode="singleTask"
             android:excludeFromRecents="true"
-            android:theme="@style/Theme.KMRLTimetable" />
+            android:theme="@style/Theme.KMRLTimetable.Alarm" />
 
         <!-- Firebase Cloud Messaging Push Service -->
         <service

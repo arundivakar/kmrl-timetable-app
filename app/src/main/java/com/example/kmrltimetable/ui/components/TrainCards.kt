@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.DirectionsSubway
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -17,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,6 +24,10 @@ import com.example.kmrltimetable.data.local.entity.JourneyResult
 import com.example.kmrltimetable.ui.theme.*
 import java.util.Date
 import java.util.Calendar
+
+/** Amber text for the NON-REVENUE tag, legible on both themes. */
+@Composable
+fun nonRevenueText(): Color = if (MaterialTheme.colorScheme.isDark) Color(0xFFFFB74D) else Color(0xFFB34700)
 
 @Composable
 fun NextTrainCard(train: JourneyResult, currentTime: Date, isTomorrow: Boolean) {
@@ -68,7 +72,7 @@ fun NextTrainCard(train: JourneyResult, currentTime: Date, isTomorrow: Boolean) 
                 // Departure Row
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                     Column {
-                        Text(train.departureTime, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(train.departureTime, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
                         Text("Departure", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
                     }
                     if (!isTomorrow) {
@@ -110,7 +114,7 @@ fun NextTrainCard(train: JourneyResult, currentTime: Date, isTomorrow: Boolean) 
                     }
                     if (!isTomorrow) {
                         if (isArrDeparted) {
-                            Text("DEPARTED", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
+                            Text("ARRIVED", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
                         } else {
                             Text("IN $arrCountdown", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
                         }
@@ -146,21 +150,21 @@ fun FollowingTrainRow(train: JourneyResult, currentTime: Date, isTomorrow: Boole
     val isSunday = cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
     val isRev = isRevenueService(train.terminalDepartureTime, train.departureTime, isSunday)
 
-    val cardBg = if (isRev) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val cardBg = if (isRev) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.surface)
     val actualAccent = if (isRev) colorAccent else Color(0xFF78909C)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = cardBg),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isRev) 1f else 0.8f)
             .border(
                 1.dp,
                 if (isRev) MaterialTheme.colorScheme.outlineVariant else Color(0xFF78909C).copy(alpha = 0.4f),
-                RoundedCornerShape(8.dp)
+                RoundedCornerShape(12.dp)
             ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isRev) 1.dp else 0.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             // Left Colored Border
@@ -172,7 +176,7 @@ fun FollowingTrainRow(train: JourneyResult, currentTime: Date, isTomorrow: Boole
                 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Train ${train.trainNo}", fontSize = 12.sp, color = if (isRev) KmrlTeal else Color(0xFF546E7A), fontWeight = FontWeight.Bold)
+                        Text("Train ${train.trainNo}", fontSize = 12.sp, color = if (isRev) KmrlTeal else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                         if (!isRev) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Surface(
@@ -180,13 +184,13 @@ fun FollowingTrainRow(train: JourneyResult, currentTime: Date, isTomorrow: Boole
                                 color = Color(0xFFFFA000).copy(alpha = 0.18f),
                                 border = BorderStroke(0.8.dp, Color(0xFFFFA000).copy(alpha = 0.5f))
                             ) {
-                                Text("NON-REVENUE", modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp), fontSize = 8.sp, color = Color(0xFFE65100), fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp)
+                                Text("NON-REVENUE", modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp), fontSize = 8.sp, color = nonRevenueText(), fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp)
                             }
                         }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(train.departureTime, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text(train.departureTime, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
                         Text(" Departure", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 2.dp, start = 4.dp))
                     }
                     Text("Arrival: ${train.arrivalTime}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -200,14 +204,12 @@ fun FollowingTrainRow(train: JourneyResult, currentTime: Date, isTomorrow: Boole
                             Text("IN $depCountdown", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                         }
                         if (isArrDeparted) {
-                            Text("DEPARTED", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                            Text("ARRIVED", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                         } else {
-                            Text("IN $arrCountdown", fontSize = 12.sp, color = if (isRev) KmrlTeal else Color(0xFF546E7A), fontWeight = FontWeight.Bold)
+                            Text("IN $arrCountdown", fontSize = 12.sp, color = if (isRev) KmrlTeal else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -221,21 +223,21 @@ fun FullTimetableRow(train: JourneyResult, colorAccent: Color, timetableDate: Da
     val isSunday = cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
     val isRev = isRevenueService(train.terminalDepartureTime, train.departureTime, isSunday)
 
-    val cardBg = if (isRev) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val cardBg = if (isRev) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f).compositeOver(MaterialTheme.colorScheme.surface)
     val actualAccent = if (isRev) colorAccent else Color(0xFF78909C)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = cardBg),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isRev) 1f else 0.8f)
             .border(
                 1.dp,
                 if (isRev) MaterialTheme.colorScheme.outlineVariant else Color(0xFF78909C).copy(alpha = 0.4f),
-                RoundedCornerShape(8.dp)
+                RoundedCornerShape(12.dp)
             ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isRev) 1.dp else 0.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Box(modifier = Modifier.width(6.dp).fillMaxHeight().background(actualAccent))
@@ -244,7 +246,7 @@ fun FullTimetableRow(train: JourneyResult, colorAccent: Color, timetableDate: Da
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.DirectionsSubway, contentDescription = null, tint = actualAccent, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Train ${train.trainNo}", fontSize = 12.sp, color = if (isRev) KmrlTeal else Color(0xFF546E7A), fontWeight = FontWeight.Bold)
+                    Text("Train ${train.trainNo}", fontSize = 12.sp, color = if (isRev) KmrlTeal else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                     if (!isRev) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
@@ -252,7 +254,7 @@ fun FullTimetableRow(train: JourneyResult, colorAccent: Color, timetableDate: Da
                             color = Color(0xFFFFA000).copy(alpha = 0.18f),
                             border = BorderStroke(0.8.dp, Color(0xFFFFA000).copy(alpha = 0.5f))
                         ) {
-                            Text("NON-REVENUE", modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), fontSize = 8.sp, color = Color(0xFFE65100), fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp)
+                            Text("NON-REVENUE", modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), fontSize = 8.sp, color = nonRevenueText(), fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp)
                         }
                     }
                 }
@@ -268,8 +270,8 @@ fun FullTimetableRow(train: JourneyResult, colorAccent: Color, timetableDate: Da
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(duration, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("------", color = MaterialTheme.colorScheme.outlineVariant, maxLines = 1, letterSpacing = 2.sp)
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.size(16.dp))
+                            HorizontalDivider(modifier = Modifier.width(56.dp), thickness = 1.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                         }
                     }
                     
@@ -277,8 +279,6 @@ fun FullTimetableRow(train: JourneyResult, colorAccent: Color, timetableDate: Da
                         Text(train.arrivalTime, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text("Arrival", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

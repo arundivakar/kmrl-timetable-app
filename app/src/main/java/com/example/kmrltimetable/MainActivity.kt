@@ -201,6 +201,17 @@ fun MainScreen(
         }
     )
 
+    // Search results and train tracking draw their teal app bar behind the status bar; the tabs show the page background there
+    val tealStatusBar = searchResultMode || trackingTrainNo != null
+    SideEffect {
+        activity?.window?.let { window ->
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !isDarkMode && !tealStatusBar
+                isAppearanceLightNavigationBars = !isDarkMode
+            }
+        }
+    }
+
     BackHandler(enabled = searchResultMode) {
         searchResultMode = false
     }
@@ -234,19 +245,20 @@ fun MainScreen(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 8.dp
                 ) {
+                    val navItemColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = KmrlTeal,
+                        selectedTextColor = KmrlTeal,
+                        indicatorColor = KmrlTeal.copy(alpha = 0.14f),
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     NavTab.values().filter { it.showInBar }.forEach { tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
                             icon = { Icon(tab.icon, contentDescription = tab.title) },
                             label = { Text(tab.title) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = KmrlTeal,
-                                selectedTextColor = KmrlTeal,
-                                indicatorColor = Color.Transparent,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            colors = navItemColors
                         )
                     }
                     // Hidden Admin tab — visible only after 5 rapid taps on it
@@ -256,13 +268,7 @@ fun MainScreen(
                             onClick = { selectedTab = NavTab.ADMIN },
                             icon = { Icon(NavTab.ADMIN.icon, contentDescription = "Admin") },
                             label = { Text("Admin") },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = KmrlTeal,
-                                selectedTextColor = KmrlTeal,
-                                indicatorColor = Color.Transparent,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            colors = navItemColors
                         )
                     }
                 }

@@ -17,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.kmrltimetable.MainActivity
 import com.example.kmrltimetable.R
+import com.example.kmrltimetable.data.model.MetroPlatform
 import com.example.kmrltimetable.data.remote.AppUpdateInfo
 
 /**
@@ -350,7 +351,7 @@ object NotificationHelper {
     ) {
         if (!hasNotificationPermission(context)) return
 
-        val platformText = if (direction == "UP") "Platform 1 (Towards Tripunithura)" else "Platform 2 (Towards Aluva)"
+        val platformText = MetroPlatform.forDirection(direction).labelWithDestination
         val timingText = if (minutesBefore > 0) "Arriving in ~$minutesBefore min" else "Arriving Now"
 
         // 1. Content Intent: Open MainActivity directly into Live Tracking for this train

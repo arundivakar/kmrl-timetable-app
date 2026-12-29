@@ -19,7 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -28,9 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kmrltimetable.data.local.entity.TripStopDetail
+import com.example.kmrltimetable.data.model.MetroPlatform
 import com.example.kmrltimetable.data.model.StationAlarm
 import com.example.kmrltimetable.data.repository.LiveStatusType
 import com.example.kmrltimetable.data.repository.TripWithStops
+import com.example.kmrltimetable.ui.components.PlatformBadge
 import com.example.kmrltimetable.ui.theme.KmrlOrange
 import com.example.kmrltimetable.ui.theme.KmrlTeal
 import kotlinx.coroutines.launch
@@ -251,7 +253,7 @@ fun LiveTrainTrackingScreen(
                             letterSpacing = 1.sp
                         )
                         Text(
-                            "ROUTE STATIONS (25)",
+                            "ROUTE STATIONS (${tripWithStops?.stops?.size ?: 0})",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = KmrlTeal,
@@ -586,6 +588,10 @@ private fun LiveHeroStatusCard(uiState: LiveTrainUiState) {
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    if (trip != null) {
+                        Spacer(Modifier.height(4.dp))
+                        PlatformBadge(MetroPlatform.forDirection(trip.direction))
+                    }
                 }
 
                 Column(horizontalAlignment = Alignment.End) {
@@ -641,7 +647,7 @@ private fun TripSelectorSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "$startFormatted (${trip.direction})",
+                            text = "$startFormatted • ${trip.direction} • ${MetroPlatform.forDirection(trip.direction).label}",
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
@@ -667,7 +673,7 @@ private fun StationTimelineNodeItem(
     onSetAlarmClick: () -> Unit = {},
     onManageAlarmClick: () -> Unit = {}
 ) {
-    val platformText = if (direction == "UP") "Platform 1" else "Platform 2"
+    val platform = MetroPlatform.forDirection(direction)
     val timeFormatted = format12Hour(stop.departureTime)
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -769,11 +775,15 @@ private fun StationTimelineNodeItem(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "${stop.stationCode} • $platformText",
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stop.stationCode,
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        PlatformBadge(platform)
+                    }
                 }
 
                 // Station Status & Assistance Alarm Badges
@@ -944,7 +954,10 @@ private fun PulsingDot(color: Color) {
     Box(
         modifier = Modifier
             .size(8.dp)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .background(color, CircleShape)
     )
 }

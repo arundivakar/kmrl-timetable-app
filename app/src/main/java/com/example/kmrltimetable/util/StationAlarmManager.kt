@@ -86,14 +86,16 @@ object StationAlarmManager {
     /**
      * Calculates the trigger time (in epoch ms) given a 24-hr scheduled time (e.g., "09:42:00")
      * and the lead time in minutes before arrival (e.g., 5 min).
+     * [daysFromToday] is 1 for a stop that an overnight trip reaches after midnight.
      */
-    fun calculateTargetEpochMs(scheduledTimeStr: String, minutesBefore: Int): Long {
+    fun calculateTargetEpochMs(scheduledTimeStr: String, minutesBefore: Int, daysFromToday: Int = 0): Long {
         val parts = scheduledTimeStr.split(":")
         val h = parts.getOrNull(0)?.toIntOrNull() ?: 0
         val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
         val s = parts.getOrNull(2)?.toIntOrNull() ?: 0
 
         val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, daysFromToday)
         cal.set(Calendar.HOUR_OF_DAY, h)
         cal.set(Calendar.MINUTE, m)
         cal.set(Calendar.SECOND, s)

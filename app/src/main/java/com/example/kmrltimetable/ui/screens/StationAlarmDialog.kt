@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.kmrltimetable.data.local.entity.TripStopDetail
+import com.example.kmrltimetable.data.model.MetroPlatform
 import com.example.kmrltimetable.data.model.StationAlarm
 import com.example.kmrltimetable.ui.theme.KmrlOrange
 import com.example.kmrltimetable.ui.theme.KmrlTeal
@@ -53,7 +54,7 @@ fun SetStationAlarmDialog(
         mutableStateOf(com.example.kmrltimetable.util.StationAlarmManager.isIgnoringBatteryOptimizations(context))
     }
 
-    val platformText = if (direction == "UP") "Platform 1 (Towards Tripunithura)" else "Platform 2 (Towards Aluva)"
+    val platformText = MetroPlatform.forDirection(direction).labelWithDestination
     val scheduledTimeFormatted = format12Hour(stop.departureTime)
 
     // Calculate ring time preview
@@ -490,7 +491,7 @@ fun ManageActiveAlarmDialog(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DetailRow(label = "Train", value = "Train ${alarm.trainNo} (${alarm.direction} Line)")
-                    DetailRow(label = "Platform", value = if (alarm.direction == "UP") "Platform 1" else "Platform 2")
+                    DetailRow(label = "Platform", value = MetroPlatform.forDirection(alarm.direction).labelWithDestination)
                     DetailRow(label = "Scheduled Dep", value = format12Hour(alarm.scheduledTime))
                     DetailRow(label = "Alarm Timing", value = "${alarm.minutesBefore} minutes before arrival")
                     DetailRow(label = "Assistance Note", value = alarm.notes.ifBlank { "Standard Assistance" })
@@ -601,7 +602,7 @@ fun InAppAlarmTriggeredDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Platform: ${if (alarm.direction == "UP") "Platform 1" else "Platform 2"}",
+                            text = "Platform: ${MetroPlatform.forDirection(alarm.direction).labelWithDestination}",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF80CBC4)
@@ -694,7 +695,9 @@ private fun calculateRingTimePreview(departureTime24: String?, minutesBefore: In
         val now = java.util.Calendar.getInstance()
         val curMins = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
         val targetMins = ringH * 60 + ringM
-        val diff = targetMins - curMins
+        var diff = targetMins - curMins
+        // Late in the evening, a stop just after midnight is minutes away rather than nearly a day ago
+        if (diff < -12 * 60) diff += 24 * 60
 
         if (diff > 0) {
             "⚡ Alarm will ring at $ringStr (~$diff min from now)"
