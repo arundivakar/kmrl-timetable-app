@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [v5.5.0] — Unreleased
+## [v5.5.0] — 2026-12-30
 
 ### 📲 Added — In-App Updates & Quicker Start
 - **In-App Updates**: New versions download inside the app with a progress bar, are checked for the right app, version and signature, and then open Android's installer. App data is kept. A browser download remains as a fallback.

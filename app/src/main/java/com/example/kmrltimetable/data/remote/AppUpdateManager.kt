@@ -263,7 +263,7 @@ object AppUpdateManager {
     fun getChangelogHistory(): List<VersionChangelogEntry> = listOf(
         VersionChangelogEntry(
             version = "v5.5.0",
-            date = "December 2026",
+            date = "30 December 2026",
             title = "In-App Updates & Overnight Train Fixes",
             downloadUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/download/v5.5.0/KMRL_Timetable_v5.5.0_Release.apk",
             releasePageUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/tag/v5.5.0",
