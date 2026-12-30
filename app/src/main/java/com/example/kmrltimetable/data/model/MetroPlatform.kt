@@ -27,5 +27,9 @@ enum class MetroPlatform(
         /** Resolves the platform from a timetable direction ("UP" or "DOWN"). */
         fun forDirection(direction: String): MetroPlatform =
             if (direction == PF_02.direction) PF_02 else PF_01
+
+        /** Resolves the platform to board at for a journey; station ids increase from Aluva to Tripunithura. */
+        fun forRoute(fromStationId: Int, toStationId: Int): MetroPlatform =
+            if (fromStationId < toStationId) PF_02 else PF_01
     }
 }

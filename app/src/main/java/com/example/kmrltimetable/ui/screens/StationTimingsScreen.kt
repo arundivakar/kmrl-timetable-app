@@ -30,10 +30,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kmrltimetable.data.local.entity.StationTrainResult
+import com.example.kmrltimetable.ui.components.upcomingTrains
 import com.example.kmrltimetable.ui.components.StationSearchDialog
 import com.example.kmrltimetable.ui.components.getCountdownMillis
 import com.example.kmrltimetable.ui.components.getCountdownFormattedMins
-import com.example.kmrltimetable.ui.components.isTrainValidUpcoming
 import com.example.kmrltimetable.ui.components.isRevenueService
 import com.example.kmrltimetable.ui.components.nonRevenueText
 import com.example.kmrltimetable.ui.stations.DirectionFilter
@@ -316,7 +316,7 @@ private fun filterByAvailability(
     isTomorrow: Boolean
 ): List<StationTrainResult> = when (mode) {
     TrainFilter.ALL      -> trains
-    TrainFilter.UPCOMING -> if (isTomorrow) trains else trains.filter { isTrainValidUpcoming(it.departureTime, now) }
+    TrainFilter.UPCOMING -> if (isTomorrow) trains else upcomingTrains(trains, now) { it.departureTime }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kmrltimetable.data.model.MetroPlatform
 import com.example.kmrltimetable.ui.TimetableViewModel
 import com.example.kmrltimetable.ui.components.*
 import com.example.kmrltimetable.ui.theme.*
@@ -218,7 +219,7 @@ fun TrainSearchResultsScreen(
 
             // Evaluated once per clock tick and shared by the chip count and the list below
             val upcomingTrains = remember(trains, currentTime, isToday) {
-                if (isToday) trains.filter { isTrainValidUpcoming(it.departureTime, currentTime) } else emptyList()
+                if (isToday) upcomingTrains(trains, currentTime) { it.departureTime } else emptyList()
             }
 
             // Filter toggle for Today: UPCOMING vs ALL TRAINS
@@ -298,11 +299,15 @@ fun TrainSearchResultsScreen(
                                 color = KmrlTeal,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = "Train ${validTrains.first().trainNo}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = KmrlTeal
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Train ${validTrains.first().trainNo}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = KmrlTeal
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                PlatformBadge(MetroPlatform.forRoute(uiState.fromStation!!.id, uiState.toStation!!.id))
+                            }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         NextTrainCard(validTrains.first(), currentTime, isTomorrow = !isToday)

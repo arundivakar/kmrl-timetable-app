@@ -21,4 +21,12 @@ class MetroPlatformTest {
         assertEquals("PF 02", platform.label)
         assertEquals("PF 02 (Towards Tripunithura)", platform.labelWithDestination)
     }
+
+    @Test
+    fun boardingPlatform_followsTheRouteDirection() {
+        val aluva = 1
+        val tripunithura = 25
+        assertEquals("PF 02", MetroPlatform.forRoute(aluva, tripunithura).label)
+        assertEquals("PF 01", MetroPlatform.forRoute(tripunithura, aluva).label)
+    }
 }

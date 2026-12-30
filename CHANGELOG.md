@@ -5,15 +5,22 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [v5.4.2] — Unreleased
+## [v5.5.0] — Unreleased
 
-### 🚇 Fixed — Platforms, Overnight Trips & Alarms
+### 📲 Added — In-App Updates & Quicker Start
+- **In-App Updates**: New versions download inside the app with a progress bar, are checked for the right app, version and signature, and then open Android's installer. App data is kept. A browser download remains as a fallback.
+- **Remembered Route**: The last selected route is restored when the app opens.
+- **Next Train on Today**: The next train for the route, its countdown and platform appear directly on the Today screen.
+- **One-Tap Tracking**: The tracker lists every train running today; tap one to follow it.
+
+### 🚇 Fixed — Platforms, Overnight Trains & Alarms
 - **Platform Numbers**: PF 01 is now always DOWN (Tripunithura → Aluva) and PF 02 always UP (Aluva → Tripunithura). They were swapped in the live tracker, alarm dialogs, lock screen alarm and notification.
 - **Overnight Trips**: The live tracker follows the trip that is actually running for trains whose last trip crosses midnight (e.g. Train 05 Monday–Saturday, Train 07 Sunday), and keeps following it after midnight.
+- **Late-Night Timings**: Trains after midnight count down correctly and are listed last instead of showing as departed, and overnight trains get the correct NON-REVENUE label.
 - **Alarms After Midnight**: An alarm set in the evening for a stop after midnight now rings at the right time instead of immediately.
 
 ### 🎨 Improved
-- Clearer light and dark theme contrast, station picker, result cards, admin tabs and status bar.
+- Clearer light and dark theme contrast, station picker, result cards, admin tabs, update banners and status bar.
 
 ---
 

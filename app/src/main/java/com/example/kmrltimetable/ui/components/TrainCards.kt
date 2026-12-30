@@ -38,8 +38,8 @@ fun NextTrainCard(train: JourneyResult, currentTime: Date, isTomorrow: Boolean) 
     val isDepDeparted = !isTomorrow && depMillis <= 0
     val isArrDeparted = !isTomorrow && arrMillis <= 0
 
-    val depCountdown = if (isTomorrow) "Tomorrow" else getCountdownFormatted(train.departureTime, currentTime)
-    val arrCountdown = if (isTomorrow) "Tomorrow" else getCountdownFormatted(train.arrivalTime, currentTime)
+    val depCountdown = if (isTomorrow) "Tomorrow" else getCountdownForCard(train.departureTime, currentTime)
+    val arrCountdown = if (isTomorrow) "Tomorrow" else getCountdownForCard(train.arrivalTime, currentTime)
 
     val cal = Calendar.getInstance().apply { time = currentTime }
     val isSunday = cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY

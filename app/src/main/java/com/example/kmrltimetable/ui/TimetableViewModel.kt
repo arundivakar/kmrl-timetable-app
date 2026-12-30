@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -25,11 +26,13 @@ data class TimetableUiState(
     val customSelectedDate: Date? = null,
     val customDateTrains: List<JourneyResult> = emptyList(),
     val customDateTimetableName: String = "",
+    val trainNumbersToday: List<String> = emptyList(),
     val isLoading: Boolean = false
 )
 
 class TimetableViewModel(
-    private val repository: TimetableRepository
+    private val repository: TimetableRepository,
+    private val routePreferences: RoutePreferences
 ) : ViewModel() {
 
     val stations: StateFlow<List<StationEntity>> = repository.getStations()
@@ -45,13 +48,32 @@ class TimetableViewModel(
     private val _uiState = MutableStateFlow(TimetableUiState())
     val uiState: StateFlow<TimetableUiState> = _uiState
 
+    init {
+        viewModelScope.launch {
+            val saved = stations.first { it.isNotEmpty() }
+            val from = saved.find { it.code == routePreferences.fromCode }
+            val to = saved.find { it.code == routePreferences.toCode }
+            _uiState.update {
+                if (it.fromStation == null && it.toStation == null) it.copy(fromStation = from, toStation = to) else it
+            }
+            fetchUpcomingTrains()
+        }
+    }
+
+    private fun saveRoute() {
+        routePreferences.fromCode = _uiState.value.fromStation?.code
+        routePreferences.toCode = _uiState.value.toStation?.code
+    }
+
     fun setFromStation(station: StationEntity) {
         _uiState.update { it.copy(fromStation = station) }
+        saveRoute()
         fetchUpcomingTrains()
     }
 
     fun setToStation(station: StationEntity) {
         _uiState.update { it.copy(toStation = station) }
+        saveRoute()
         fetchUpcomingTrains()
     }
 
@@ -61,10 +83,15 @@ class TimetableViewModel(
         _uiState.update { 
             it.copy(fromStation = currentTo, toStation = currentFrom)
         }
+        saveRoute()
         fetchUpcomingTrains()
     }
 
     fun refreshUpcomingTrains() {
+        viewModelScope.launch {
+            val numbers = repository.getAvailableTrainNumbers()
+            _uiState.update { it.copy(trainNumbersToday = numbers) }
+        }
         fetchUpcomingTrains()
     }
 

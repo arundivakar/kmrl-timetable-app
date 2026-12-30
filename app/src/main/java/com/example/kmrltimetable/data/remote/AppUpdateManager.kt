@@ -167,6 +167,18 @@ object AppUpdateManager {
         }
     }
 
+    /** Turns GitHub release notes (Markdown) into plain bullet text for dialogs and notifications. */
+    fun plainReleaseNotes(markdown: String): String = markdown.lines()
+        .map { it.trim() }
+        .filterNot { it.isEmpty() || it.equals("null", ignoreCase = true) || it.startsWith("---") || it.contains("**Full Changelog**") }
+        .joinToString("\n") { line ->
+            line.trimStart('#').trim()
+                .replace(Regex("^[-*] "), "• ")
+                .replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
+                .replace("**", "")
+                .replace("`", "")
+        }
+
     private const val KEY_SEEN_WHATS_NEW_VERSION = "key_seen_whats_new_version"
 
     /**
@@ -206,9 +218,11 @@ object AppUpdateManager {
     fun getChangelogForVersion(version: String): String {
         val clean = version.trim().trimStart('v', 'V')
         return when {
-            clean.startsWith("5.4.2") -> """
+            clean.startsWith("5.5") -> """
+                • In-app updates: new versions download inside the app with progress, then open Android's installer
+                • Your route is remembered, and the next train with its platform shows as soon as you open the app
                 • Correct platforms: PF 01 for trains to Aluva, PF 02 for trains to Tripunithura
-                • Live tracker follows the right trip for trains that run past midnight
+                • Live tracker, countdowns and labels are correct for trains that run past midnight
                 • Alarms for stops after midnight ring at the right time
                 • Clearer light and dark themes
             """.trimIndent()
@@ -248,14 +262,16 @@ object AppUpdateManager {
      */
     fun getChangelogHistory(): List<VersionChangelogEntry> = listOf(
         VersionChangelogEntry(
-            version = "v5.4.2",
+            version = "v5.5.0",
             date = "December 2026",
-            title = "Platform & Overnight Tracking Fixes",
-            downloadUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/download/v5.4.2/KMRL_Timetable_v5.4.2_Release.apk",
-            releasePageUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/tag/v5.4.2",
+            title = "In-App Updates & Overnight Train Fixes",
+            downloadUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/download/v5.5.0/KMRL_Timetable_v5.5.0_Release.apk",
+            releasePageUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/tag/v5.5.0",
             changes = listOf(
+                "In-app updates: new versions download inside the app with progress, then open Android's installer",
+                "Your route is remembered, and the next train with its platform shows as soon as you open the app",
                 "Correct platforms: PF 01 for trains to Aluva, PF 02 for trains to Tripunithura",
-                "Live tracker follows the right trip for trains that run past midnight",
+                "Live tracker, countdowns and labels are correct for trains that run past midnight",
                 "Alarms for stops after midnight ring at the right time",
                 "Clearer light and dark themes"
             )

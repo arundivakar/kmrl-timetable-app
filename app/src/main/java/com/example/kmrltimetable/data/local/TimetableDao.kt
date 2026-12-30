@@ -77,13 +77,15 @@ interface TimetableDao {
     fun clearAllOverrides()
 
     // ------ Train query ------
+    // Times before 03:00 belong to the end of the service day (see ServiceDay), so they sort last
 
     @Query("""
         SELECT 
             t.train_no as train_no,
             st_from.departure_time as departure_time,
             st_to.departure_time as arrival_time,
-            (SELECT MIN(departure_time) FROM stop_times WHERE trip_id = t.id AND departure_time IS NOT NULL) as terminal_departure_time
+            (SELECT departure_time FROM stop_times WHERE trip_id = t.id AND departure_time IS NOT NULL
+             ORDER BY departure_time < '03:00:00', departure_time LIMIT 1) as terminal_departure_time
         FROM stop_times st_from
         INNER JOIN trips t ON st_from.trip_id = t.id
         INNER JOIN stop_times st_to ON t.id = st_to.trip_id
@@ -94,7 +96,7 @@ interface TimetableDao {
           AND st_from.departure_time IS NOT NULL
           AND st_to.departure_time IS NOT NULL
           AND st_from.departure_time >= :timeStr
-        ORDER BY st_from.departure_time ASC
+        ORDER BY st_from.departure_time < '03:00:00', st_from.departure_time ASC
         LIMIT :limit
     """)
     fun getUpcomingDepartures(
@@ -111,13 +113,14 @@ interface TimetableDao {
             t.train_no as train_no,
             t.direction as direction,
             st.departure_time as departure_time,
-            (SELECT MIN(departure_time) FROM stop_times WHERE trip_id = t.id AND departure_time IS NOT NULL) as terminal_departure_time
+            (SELECT departure_time FROM stop_times WHERE trip_id = t.id AND departure_time IS NOT NULL
+             ORDER BY departure_time < '03:00:00', departure_time LIMIT 1) as terminal_departure_time
         FROM stop_times st
         INNER JOIN trips t ON st.trip_id = t.id
         WHERE t.timetable_id = :timetableId
           AND st.station_id = :stationId
           AND st.departure_time IS NOT NULL
-        ORDER BY st.departure_time ASC
+        ORDER BY st.departure_time < '03:00:00', st.departure_time ASC
     """)
     fun getStationTimings(timetableId: Int, stationId: Int): List<StationTrainResult>
 

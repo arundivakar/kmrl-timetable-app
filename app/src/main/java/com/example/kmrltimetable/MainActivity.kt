@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kmrltimetable.ui.RoutePreferences
 import com.example.kmrltimetable.ui.TimetableViewModel
 import com.example.kmrltimetable.ui.TimetableViewModelFactory
 import com.example.kmrltimetable.ui.admin.AdminScreen
@@ -61,7 +62,7 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: TimetableViewModel by viewModels {
         val app = application as KMRLApplication
-        TimetableViewModelFactory(app.repository)
+        TimetableViewModelFactory(app.repository, RoutePreferences(app))
     }
 
     private val trackTrainFromIntent = mutableStateOf<String?>(null)
@@ -171,6 +172,8 @@ fun MainScreen(
             }
             // Ensure notification is displayed in notification bar if not already notified
             NotificationHelper.showAppUpdateNotification(context, info)
+        } else if (info != null) {
+            com.example.kmrltimetable.data.remote.ApkUpdater.clearDownloads(context)
         }
     }
 
@@ -355,7 +358,8 @@ fun MainScreen(
         val curVer = com.example.kmrltimetable.data.remote.AppUpdateManager.getCurrentVersionName(context)
         com.example.kmrltimetable.ui.components.AppReleasesDialog(
             currentVersion = curVer,
-            onDismiss = { showReleasesDialog = false }
+            onDismiss = { showReleasesDialog = false },
+            onShowUpdate = { info -> updateInfoToShow = info }
         )
     }
 
@@ -364,9 +368,6 @@ fun MainScreen(
             updateInfo = info,
             onDismiss = {
                 com.example.kmrltimetable.data.remote.AppUpdateManager.dismissUpdate(context, info.latestVersion)
-                updateInfoToShow = null
-            },
-            onUpdateClick = {
                 updateInfoToShow = null
             }
         )
