@@ -33,6 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import com.example.kmrltimetable.data.local.entity.StationEntity
 import com.example.kmrltimetable.ui.theme.*
+import androidx.compose.ui.text.style.TextAlign
 
 @Composable
 fun StationSelectorCard(
@@ -131,7 +132,7 @@ fun StationSearchBox(
     isFrom: Boolean
 ) {
     var showDialog by remember { mutableStateOf(false) }
-    val iconColor = if (isFrom) KmrlTeal else KmrlLime
+    val iconColor = if (isFrom) KmrlTeal else MaterialTheme.colorScheme.limeAccent
 
     Row(
         modifier = Modifier
@@ -173,7 +174,10 @@ fun StationSearchDialog(
     onStationSelected: (StationEntity) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    val filteredStations = stations.filter { it.name.contains(query, ignoreCase = true) }
+    val filteredStations = remember(stations, query) {
+        val term = query.trim()
+        stations.filter { it.name.contains(term, ignoreCase = true) || it.code.contains(term, ignoreCase = true) }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -203,7 +207,7 @@ fun StationSearchDialog(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    placeholder = { Text("Search stations...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    placeholder = { Text("Search by name or code", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -221,21 +225,49 @@ fun StationSearchDialog(
 
                 // List
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(filteredStations) { station ->
-                        Text(
-                            text = station.name,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onStationSelected(station) }
-                                .padding(horizontal = 32.dp, vertical = 16.dp),
-                            fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(horizontal = 16.dp))
+                    if (filteredStations.isEmpty()) {
+                        item {
+                            Text(
+                                text = "No station matches \"${query.trim()}\"",
+                                modifier = Modifier.fillMaxWidth().padding(32.dp),
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    items(filteredStations, key = { it.id }) { station ->
+                        StationListRow(station, onClick = { onStationSelected(station) })
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StationListRow(station: StationEntity, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(32.dp).background(KmrlTeal.copy(alpha = 0.12f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("${station.sequence}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = KmrlTeal)
+        }
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text = station.name,
+            modifier = Modifier.weight(1f),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(station.code, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

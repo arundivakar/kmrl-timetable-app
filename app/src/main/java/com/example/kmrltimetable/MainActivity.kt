@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kmrltimetable.ui.RoutePreferences
 import com.example.kmrltimetable.ui.TimetableViewModel
 import com.example.kmrltimetable.ui.TimetableViewModelFactory
 import com.example.kmrltimetable.ui.admin.AdminScreen
@@ -61,7 +62,7 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: TimetableViewModel by viewModels {
         val app = application as KMRLApplication
-        TimetableViewModelFactory(app.repository)
+        TimetableViewModelFactory(app.repository, RoutePreferences(app))
     }
 
     private val trackTrainFromIntent = mutableStateOf<String?>(null)
@@ -171,6 +172,8 @@ fun MainScreen(
             }
             // Ensure notification is displayed in notification bar if not already notified
             NotificationHelper.showAppUpdateNotification(context, info)
+        } else if (info != null) {
+            com.example.kmrltimetable.data.remote.ApkUpdater.clearDownloads(context)
         }
     }
 
@@ -200,6 +203,17 @@ fun MainScreen(
             }
         }
     )
+
+    // Search results and train tracking draw their teal app bar behind the status bar; the tabs show the page background there
+    val tealStatusBar = searchResultMode || trackingTrainNo != null
+    SideEffect {
+        activity?.window?.let { window ->
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !isDarkMode && !tealStatusBar
+                isAppearanceLightNavigationBars = !isDarkMode
+            }
+        }
+    }
 
     BackHandler(enabled = searchResultMode) {
         searchResultMode = false
@@ -234,19 +248,20 @@ fun MainScreen(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 8.dp
                 ) {
+                    val navItemColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = KmrlTeal,
+                        selectedTextColor = KmrlTeal,
+                        indicatorColor = KmrlTeal.copy(alpha = 0.14f),
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     NavTab.values().filter { it.showInBar }.forEach { tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
                             icon = { Icon(tab.icon, contentDescription = tab.title) },
                             label = { Text(tab.title) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = KmrlTeal,
-                                selectedTextColor = KmrlTeal,
-                                indicatorColor = Color.Transparent,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            colors = navItemColors
                         )
                     }
                     // Hidden Admin tab — visible only after 5 rapid taps on it
@@ -256,13 +271,7 @@ fun MainScreen(
                             onClick = { selectedTab = NavTab.ADMIN },
                             icon = { Icon(NavTab.ADMIN.icon, contentDescription = "Admin") },
                             label = { Text("Admin") },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = KmrlTeal,
-                                selectedTextColor = KmrlTeal,
-                                indicatorColor = Color.Transparent,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            colors = navItemColors
                         )
                     }
                 }
@@ -349,7 +358,8 @@ fun MainScreen(
         val curVer = com.example.kmrltimetable.data.remote.AppUpdateManager.getCurrentVersionName(context)
         com.example.kmrltimetable.ui.components.AppReleasesDialog(
             currentVersion = curVer,
-            onDismiss = { showReleasesDialog = false }
+            onDismiss = { showReleasesDialog = false },
+            onShowUpdate = { info -> updateInfoToShow = info }
         )
     }
 
@@ -358,9 +368,6 @@ fun MainScreen(
             updateInfo = info,
             onDismiss = {
                 com.example.kmrltimetable.data.remote.AppUpdateManager.dismissUpdate(context, info.latestVersion)
-                updateInfoToShow = null
-            },
-            onUpdateClick = {
                 updateInfoToShow = null
             }
         )

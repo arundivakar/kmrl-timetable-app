@@ -167,6 +167,18 @@ object AppUpdateManager {
         }
     }
 
+    /** Turns GitHub release notes (Markdown) into plain bullet text for dialogs and notifications. */
+    fun plainReleaseNotes(markdown: String): String = markdown.lines()
+        .map { it.trim() }
+        .filterNot { it.isEmpty() || it.equals("null", ignoreCase = true) || it.startsWith("---") || it.contains("**Full Changelog**") }
+        .joinToString("\n") { line ->
+            line.trimStart('#').trim()
+                .replace(Regex("^[-*] "), "• ")
+                .replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
+                .replace("**", "")
+                .replace("`", "")
+        }
+
     private const val KEY_SEEN_WHATS_NEW_VERSION = "key_seen_whats_new_version"
 
     /**
@@ -206,6 +218,14 @@ object AppUpdateManager {
     fun getChangelogForVersion(version: String): String {
         val clean = version.trim().trimStart('v', 'V')
         return when {
+            clean.startsWith("5.5") -> """
+                • In-app updates: new versions download inside the app with progress, then open Android's installer
+                • Your route is remembered, and the next train with its platform shows as soon as you open the app
+                • Correct platforms: PF 01 for trains to Aluva, PF 02 for trains to Tripunithura
+                • Live tracker, countdowns and labels are correct for trains that run past midnight
+                • Alarms for stops after midnight ring at the right time
+                • Clearer light and dark themes
+            """.trimIndent()
             clean.startsWith("5.4.1") -> """
                 • Lock Screen Alarm Wake-Up: Alarms now wake up device from sleep and display over lock screen
                 • Hardware AlarmClock: Uses AlarmManager.setAlarmClock to prevent Doze/battery saver delays
@@ -241,6 +261,21 @@ object AppUpdateManager {
      * Full version changelog history with release download URLs and metadata for the in-app releases section.
      */
     fun getChangelogHistory(): List<VersionChangelogEntry> = listOf(
+        VersionChangelogEntry(
+            version = "v5.5.0",
+            date = "30 December 2026",
+            title = "In-App Updates & Overnight Train Fixes",
+            downloadUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/download/v5.5.0/KMRL_Timetable_v5.5.0_Release.apk",
+            releasePageUrl = "https://github.com/arundivakar/kmrl-timetable-app/releases/tag/v5.5.0",
+            changes = listOf(
+                "In-app updates: new versions download inside the app with progress, then open Android's installer",
+                "Your route is remembered, and the next train with its platform shows as soon as you open the app",
+                "Correct platforms: PF 01 for trains to Aluva, PF 02 for trains to Tripunithura",
+                "Live tracker, countdowns and labels are correct for trains that run past midnight",
+                "Alarms for stops after midnight ring at the right time",
+                "Clearer light and dark themes"
+            )
+        ),
         VersionChangelogEntry(
             version = "v5.4.1",
             date = "22 October 2026",

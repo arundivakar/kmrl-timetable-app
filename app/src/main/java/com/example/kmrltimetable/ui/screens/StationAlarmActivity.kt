@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kmrltimetable.MainActivity
+import com.example.kmrltimetable.data.model.MetroPlatform
 import com.example.kmrltimetable.ui.theme.KmrlOrange
 import com.example.kmrltimetable.ui.theme.KmrlTeal
 import com.example.kmrltimetable.ui.theme.KmrlTheme
@@ -139,7 +140,7 @@ fun StationAlarmLockScreenContent(
         label = "bell_scale"
     )
 
-    val platformText = if (direction == "UP") "Platform 1 (Towards Tripunithura)" else "Platform 2 (Towards Aluva)"
+    val platformText = MetroPlatform.forDirection(direction).labelWithDestination
     val timingText = if (minutesBefore > 0) "Arriving in ~$minutesBefore min" else "Train Arriving Now"
 
     Column(

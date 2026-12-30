@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.kmrltimetable.data.local.entity.TripStopDetail
 import com.example.kmrltimetable.data.model.StationAlarm
 import com.example.kmrltimetable.data.repository.LiveStatusType
+import com.example.kmrltimetable.data.repository.ServiceDay
 import com.example.kmrltimetable.data.repository.TimetableRepository
 import com.example.kmrltimetable.data.repository.TrainLiveLocation
 import com.example.kmrltimetable.data.repository.TrainTrackingData
@@ -51,6 +52,12 @@ class LiveTrainTrackingViewModel(
 
     private var currentTrainNo: String = ""
 
+    // Service day of the loaded trips; stays on yesterday's date while an overnight trip is still running
+    private var serviceDate: Date = Date()
+    private var serviceEndSec: Int = 0
+
+    private fun dayOffset(now: Date): Int = ServiceDay.daysBetween(serviceDate, now)
+
     init {
         // Load available train numbers
         viewModelScope.launch {
@@ -77,9 +84,12 @@ class LiveTrainTrackingViewModel(
             if (trackingData == null || trackingData.trips.isEmpty()) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
+                    trips = emptyList(),
                     error = "Train $trainNo was not found in today's active schedule."
                 )
             } else {
+                serviceDate = trackingData.serviceDate
+                serviceEndSec = trackingData.serviceEndSec
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = null,
@@ -132,8 +142,8 @@ class LiveTrainTrackingViewModel(
             }
 
             val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
-            val curTimeStr = timeFormat.format(Date())
-            val loc = repository.calculateLiveLocation(tripWithStops, curTimeStr)
+            val now = Date()
+            val loc = repository.calculateLiveLocation(tripWithStops, timeFormat.format(now), dayOffset(now))
 
             _uiState.value = _uiState.value.copy(
                 selectedTripIndex = index,
@@ -149,8 +159,17 @@ class LiveTrainTrackingViewModel(
         if (selectedTrip.stops.isEmpty()) return
 
         val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
-        val curTimeStr = timeFormat.format(Date())
-        val updatedLoc = repository.calculateLiveLocation(selectedTrip, curTimeStr)
+        val now = Date()
+        val curTimeStr = timeFormat.format(now)
+        val dayOffset = dayOffset(now)
+
+        // The calendar day changed and this train has finished its service: load the new day's trips
+        if (dayOffset > 0 && ServiceDay.clockSeconds(curTimeStr) + dayOffset * ServiceDay.SECONDS_PER_DAY > serviceEndSec) {
+            startTracking(currentTrainNo)
+            return
+        }
+
+        val updatedLoc = repository.calculateLiveLocation(selectedTrip, curTimeStr, dayOffset)
         _uiState.value = _uiState.value.copy(liveLocation = updatedLoc)
     }
 
@@ -164,7 +183,11 @@ class LiveTrainTrackingViewModel(
     ): Boolean {
         val trip = _uiState.value.currentTrip?.trip ?: return false
         val scheduledTime = stop.departureTime ?: return false
-        val targetEpoch = StationAlarmManager.calculateTargetEpochMs(scheduledTime, minutesBefore)
+        // A stop after midnight is due on the day after the service date, not earlier today
+        val stopDay = if (ServiceDay.isAfterMidnight(scheduledTime)) 1 else 0
+        val targetEpoch = StationAlarmManager.calculateTargetEpochMs(
+            scheduledTime, minutesBefore, daysFromToday = stopDay - dayOffset(Date())
+        )
 
         val cleanTrainNo = _uiState.value.trainNo.ifBlank { trip.trainNo }.padStart(2, '0')
         val alarmId = "alarm_${cleanTrainNo}_${stop.stationCode}_${trip.id}"

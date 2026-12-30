@@ -5,14 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
@@ -24,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kmrltimetable.data.model.MetroPlatform
 import com.example.kmrltimetable.ui.TimetableViewModel
 import com.example.kmrltimetable.ui.components.*
 import com.example.kmrltimetable.ui.theme.*
@@ -158,32 +156,8 @@ fun TrainSearchResultsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(horizontalAlignment = Alignment.Start) {
-                            Text(uiState.fromStation?.name?.uppercase() ?: "", style = MaterialTheme.typography.titleMedium, color = KmrlTeal, fontWeight = FontWeight.Bold)
-                            Text("Source", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        
-                        Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("----------", color = KmrlTeal.copy(alpha = 0.5f), letterSpacing = 2.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                                Box(
-                                    modifier = Modifier.size(24.dp).background(KmrlTeal, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                }
-                                Text("----------", color = KmrlTeal.copy(alpha = 0.5f), letterSpacing = 2.sp, modifier = Modifier.weight(1f), maxLines = 1, textAlign = TextAlign.End)
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = KmrlTeal, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                        
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(uiState.toStation?.name?.uppercase() ?: "", style = MaterialTheme.typography.titleMedium, color = KmrlTeal, fontWeight = FontWeight.Bold)
-                            Text("Destination", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    
+                    RouteEndpoints(uiState.fromStation?.name ?: "", uiState.toStation?.name ?: "")
+
                     Spacer(modifier = Modifier.height(16.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(modifier = Modifier.height(12.dp))
@@ -243,17 +217,21 @@ fun TrainSearchResultsScreen(
 
             var showAllTrainsToday by remember(selectedDate) { mutableStateOf(false) }
 
+            // Evaluated once per clock tick and shared by the chip count and the list below
+            val upcomingTrains = remember(trains, currentTime, isToday) {
+                if (isToday) upcomingTrains(trains, currentTime) { it.departureTime } else emptyList()
+            }
+
             // Filter toggle for Today: UPCOMING vs ALL TRAINS
             if (isToday && trains.isNotEmpty()) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val upcomingCount = trains.count { isTrainValidUpcoming(it.departureTime, currentTime) }
                     FilterChip(
                         selected = !showAllTrainsToday,
                         onClick = { showAllTrainsToday = false },
-                        label = { Text("UPCOMING ($upcomingCount)", fontSize = 12.sp) },
+                        label = { Text("UPCOMING (${upcomingTrains.size})", fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = KmrlTeal,
                             selectedLabelColor = Color.White,
@@ -277,7 +255,7 @@ fun TrainSearchResultsScreen(
             }
 
             val validTrains = if (isToday && !showAllTrainsToday) {
-                trains.filter { isTrainValidUpcoming(it.departureTime, currentTime) }
+                upcomingTrains
             } else {
                 trains
             }
@@ -321,11 +299,15 @@ fun TrainSearchResultsScreen(
                                 color = KmrlTeal,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = "Train ${validTrains.first().trainNo}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = KmrlTeal
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Train ${validTrains.first().trainNo}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = KmrlTeal
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                PlatformBadge(MetroPlatform.forRoute(uiState.fromStation!!.id, uiState.toStation!!.id))
+                            }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         NextTrainCard(validTrains.first(), currentTime, isTomorrow = !isToday)

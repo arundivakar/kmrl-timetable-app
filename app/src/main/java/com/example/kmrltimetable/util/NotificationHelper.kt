@@ -17,7 +17,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.kmrltimetable.MainActivity
 import com.example.kmrltimetable.R
+import com.example.kmrltimetable.data.model.MetroPlatform
 import com.example.kmrltimetable.data.remote.AppUpdateInfo
+import com.example.kmrltimetable.data.remote.AppUpdateManager
 
 /**
  * Utility helper for creating notification channels and dispatching
@@ -118,30 +120,17 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // 2. Action Intent: Direct browser download button
-        val downloadIntent = Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo.downloadUrl)).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        val downloadPendingIntent = PendingIntent.getActivity(
-            context,
-            2,
-            downloadIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         val largeIcon = try {
             BitmapFactory.decodeResource(context.resources, R.drawable.kmrl_logo)
         } catch (e: Exception) {
             null
         }
 
-        val cleanNotes = updateInfo.releaseNotes
+        val cleanNotes = AppUpdateManager.plainReleaseNotes(updateInfo.releaseNotes)
             .lines()
-            .map { it.replace("**", "").replace("###", "").trim() }
-            .filter { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
             .take(5)
             .joinToString("\n")
-            .ifBlank { "• Live tracking using timetable added\n• Direction-specific 25-station route timeline\n• Update push notifications & schedule disclaimer" }
+            .ifBlank { "• Improvements and bug fixes" }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_UPDATES)
             .setSmallIcon(R.drawable.ic_notification)
@@ -150,7 +139,7 @@ object NotificationHelper {
             }
             .setColor(0xFF009B8F.toInt())
             .setContentTitle("KMRL App Update Available (v${updateInfo.latestVersion})")
-            .setContentText("Live tracking using timetable added • Tap to update")
+            .setContentText("Tap to see what's new and update")
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .setBigContentTitle("KMRL App Update (v${updateInfo.latestVersion})")
@@ -162,8 +151,8 @@ object NotificationHelper {
             .setContentIntent(contentPendingIntent)
             .addAction(
                 R.drawable.ic_notification,
-                "Download APK",
-                downloadPendingIntent
+                "Update",
+                contentPendingIntent
             )
             .build()
 
@@ -350,7 +339,7 @@ object NotificationHelper {
     ) {
         if (!hasNotificationPermission(context)) return
 
-        val platformText = if (direction == "UP") "Platform 1 (Towards Tripunithura)" else "Platform 2 (Towards Aluva)"
+        val platformText = MetroPlatform.forDirection(direction).labelWithDestination
         val timingText = if (minutesBefore > 0) "Arriving in ~$minutesBefore min" else "Arriving Now"
 
         // 1. Content Intent: Open MainActivity directly into Live Tracking for this train

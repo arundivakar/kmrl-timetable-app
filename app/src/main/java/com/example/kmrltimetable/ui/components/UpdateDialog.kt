@@ -25,24 +25,37 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kmrltimetable.data.remote.ApkUpdateState
+import com.example.kmrltimetable.data.remote.ApkUpdater
 import com.example.kmrltimetable.data.remote.AppUpdateInfo
+import com.example.kmrltimetable.data.remote.AppUpdateManager
 import com.example.kmrltimetable.data.remote.VersionChangelogEntry
 import com.example.kmrltimetable.ui.theme.KmrlLime
 import com.example.kmrltimetable.ui.theme.KmrlTeal
+import com.example.kmrltimetable.ui.theme.limeAccent
 import kotlinx.coroutines.launch
 
 @Composable
 fun UpdateAvailableDialog(
     updateInfo: AppUpdateInfo,
-    onDismiss: () -> Unit,
-    onUpdateClick: (downloadUrl: String) -> Unit = { url -> }
+    onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val updateState by ApkUpdater.state.collectAsState()
+    val downloading = updateState is ApkUpdateState.Downloading
+
+    // Open the installer as soon as a download the user is watching finishes
+    var wasDownloading by remember { mutableStateOf(false) }
+    LaunchedEffect(updateState) {
+        (updateState as? ApkUpdateState.Ready)?.let { if (wasDownloading) ApkUpdater.install(context, it.apk) }
+        wasDownloading = downloading
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -172,11 +185,8 @@ fun UpdateAvailableDialog(
                             .verticalScroll(rememberScrollState())
                             .padding(12.dp)
                     ) {
-                        val cleanedNotes = if (updateInfo.releaseNotes.isBlank() || updateInfo.releaseNotes.equals("null", ignoreCase = true)) {
-                            "• Live tracking using timetable added\n• Direction-specific 25-station route timeline\n• Update push notifications & schedule disclaimer"
-                        } else {
-                            updateInfo.releaseNotes
-                        }
+                        val cleanedNotes = AppUpdateManager.plainReleaseNotes(updateInfo.releaseNotes)
+                            .ifBlank { "• Improvements and bug fixes" }
                         Text(
                             text = cleanedNotes,
                             style = MaterialTheme.typography.bodySmall,
@@ -185,14 +195,14 @@ fun UpdateAvailableDialog(
                         )
                     }
                 }
+
+                UpdateProgress(updateState, onBrowserDownload = { openDownloadUrl(context, updateInfo.downloadUrl) })
             }
         },
         confirmButton = {
             Button(
-                onClick = {
-                    onUpdateClick(updateInfo.downloadUrl)
-                    openDownloadUrl(context, updateInfo.downloadUrl)
-                },
+                onClick = { startOrInstallUpdate(context, updateInfo, updateState) },
+                enabled = !downloading,
                 colors = ButtonDefaults.buttonColors(containerColor = KmrlTeal),
                 shape = RoundedCornerShape(8.dp)
             ) {
@@ -202,15 +212,23 @@ fun UpdateAvailableDialog(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Update Now", fontWeight = FontWeight.Bold)
+                Text(
+                    when (updateState) {
+                        is ApkUpdateState.Downloading -> "Downloading"
+                        is ApkUpdateState.Ready -> "Install"
+                        is ApkUpdateState.Failed -> "Try Again"
+                        ApkUpdateState.Idle -> "Update Now"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
             }
         },
         dismissButton = {
             TextButton(
-                onClick = onDismiss
+                onClick = { if (downloading) ApkUpdater.cancel() else onDismiss() }
             ) {
                 Text(
-                    "Later",
+                    if (downloading) "Cancel" else "Later",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
                 )
@@ -219,8 +237,54 @@ fun UpdateAvailableDialog(
     )
 }
 
+/** Download progress, next step or failure, shown inside the update dialog. */
+@Composable
+private fun UpdateProgress(state: ApkUpdateState, onBrowserDownload: () -> Unit) {
+    val captionColor = MaterialTheme.colorScheme.onSurfaceVariant
+    when (state) {
+        ApkUpdateState.Idle -> Text(
+            "Your settings and data are kept.",
+            style = MaterialTheme.typography.bodySmall,
+            color = captionColor
+        )
+        is ApkUpdateState.Downloading -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val percent = state.percent
+            if (percent == null) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+            }
+            Text(
+                if (percent == null) "Starting download…" else "Downloading… $percent%",
+                style = MaterialTheme.typography.bodySmall,
+                color = captionColor
+            )
+        }
+        is ApkUpdateState.Ready -> Text(
+            "Ready to install. If Android asks, allow installs from KMRL, then tap Update.",
+            style = MaterialTheme.typography.bodySmall,
+            color = captionColor
+        )
+        is ApkUpdateState.Failed -> Column {
+            Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = onBrowserDownload, contentPadding = PaddingValues(0.dp)) {
+                Text("Download in browser instead", color = KmrlTeal, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+/** The next step of an update: download it, or install it once downloaded. */
+fun startOrInstallUpdate(context: Context, updateInfo: AppUpdateInfo, state: ApkUpdateState) {
+    when {
+        state is ApkUpdateState.Ready -> ApkUpdater.install(context, state.apk)
+        ApkUpdater.canDownload(updateInfo.downloadUrl) -> ApkUpdater.start(context, updateInfo.downloadUrl)
+        else -> openDownloadUrl(context, updateInfo.downloadUrl)
+    }
+}
+
 /**
- * Opens browser or system package installer for the APK download URL.
+ * Opens a download link or release page in the browser.
  */
 fun openDownloadUrl(context: Context, url: String) {
     try {
@@ -246,7 +310,7 @@ fun InAppUpdateAlertCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFE0F2F1)),
+        colors = CardDefaults.cardColors(containerColor = KmrlTeal.copy(alpha = 0.12f).compositeOver(MaterialTheme.colorScheme.surface)),
         shape = RoundedCornerShape(12.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, KmrlTeal.copy(alpha = 0.5f))
     ) {
@@ -282,12 +346,12 @@ fun InAppUpdateAlertCard(
                         text = "New Release Available (v${updateInfo.latestVersion})",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = Color(0xFF004D40)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Tap to view changelog & download update",
+                        text = "Tap to see what's new",
                         fontSize = 11.5.sp,
-                        color = Color(0xFF00695C)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -317,9 +381,9 @@ fun InAppWhatsNewCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+        colors = CardDefaults.cardColors(containerColor = KmrlLime.copy(alpha = 0.12f).compositeOver(MaterialTheme.colorScheme.surface)),
         shape = RoundedCornerShape(12.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF81C784))
+        border = androidx.compose.foundation.BorderStroke(1.dp, KmrlLime.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
@@ -345,7 +409,7 @@ fun InAppWhatsNewCard(
                         text = "${entry.version} Update",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = Color(0xFF1B5E20)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -356,7 +420,7 @@ fun InAppWhatsNewCard(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Dismiss",
-                        tint = Color(0xFF2E7D32),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -370,11 +434,11 @@ fun InAppWhatsNewCard(
                     modifier = Modifier.padding(vertical = 1.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-                    Text("• ", color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                    Text("• ", color = MaterialTheme.colorScheme.limeAccent, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, lineHeight = 15.sp)
                     Text(
                         text = change,
                         fontSize = 11.sp,
-                        color = Color(0xFF1B5E20),
+                        color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 15.sp
                     )
                 }
@@ -410,7 +474,8 @@ fun InAppWhatsNewCard(
 @Composable
 fun AppReleasesDialog(
     currentVersion: String = "5.4.0",
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onShowUpdate: (AppUpdateInfo) -> Unit = {}
 ) {
     val context = LocalContext.current
     val history = com.example.kmrltimetable.data.remote.AppUpdateManager.getChangelogHistory()
@@ -496,7 +561,8 @@ fun AppReleasesDialog(
                                     val info = com.example.kmrltimetable.data.remote.AppUpdateManager.checkForUpdate(context)
                                     isCheckingUpdates = false
                                     if (info != null && info.isUpdateAvailable) {
-                                        updateCheckResult = "New build v${info.latestVersion} available!"
+                                        onDismiss()
+                                        onShowUpdate(info)
                                     } else if (info != null) {
                                         updateCheckResult = "You are on the latest build."
                                     } else {

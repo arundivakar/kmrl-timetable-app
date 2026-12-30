@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.KMRLTimetable" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.KMRLTimetable" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- The app draws edge to edge; without this, Android 14 and below paint a grey strip behind the status bar -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- The lock-screen alarm is always dark, including the area behind the status bar -->
+    <style name="Theme.KMRLTimetable.Alarm">
+        <item name="android:windowBackground">#121212</item>
+    </style>
 </resources>

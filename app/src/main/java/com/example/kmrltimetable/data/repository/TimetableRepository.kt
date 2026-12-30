@@ -5,6 +5,7 @@ import com.example.kmrltimetable.data.local.entity.ScheduleOverrideEntity
 import com.example.kmrltimetable.data.local.entity.StationEntity
 import com.example.kmrltimetable.data.local.entity.JourneyResult
 import com.example.kmrltimetable.data.local.entity.StationTrainResult
+import com.example.kmrltimetable.data.local.entity.TrainTripInfo
 import com.example.kmrltimetable.data.local.entity.TripStopDetail
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Dispatchers
@@ -120,24 +121,28 @@ class TimetableRepository(
         if (cleanNo.isEmpty()) return@withContext null
         val paddedNo = cleanNo.padStart(2, '0')
 
-        val timetableName = getEffectiveTimetableNameForDate(currentDate)
-        val timetable = dao.getTimetableByName(timetableName)
-            ?: dao.getAllTimetables().maxByOrNull { it.id }
-            ?: return@withContext null
-
-        val tripEntities = dao.getTripsForTrain(timetable.id, cleanNo, paddedNo)
-        if (tripEntities.isEmpty()) return@withContext null
-
         val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
         val currentTimeStr = timeStrOverride ?: timeFormat.format(currentDate)
-        val currentSec = parseSeconds(currentTimeStr)
+
+        // Just after midnight the train may still be finishing the previous day's service
+        val previousDay = if (ServiceDay.isAfterMidnight(currentTimeStr)) {
+            loadTrainService(cleanNo, paddedNo, ServiceDay.previousDate(currentDate))
+                ?.takeIf { it.endSec >= ServiceDay.serviceSeconds(currentTimeStr) }
+        } else null
+        val service = previousDay
+            ?: loadTrainService(cleanNo, paddedNo, currentDate)
+            ?: return@withContext null
+
+        val dayOffset = if (previousDay != null) 1 else 0
+        val currentSec = ServiceDay.clockSeconds(currentTimeStr) + dayOffset * ServiceDay.SECONDS_PER_DAY
+        val tripEntities = service.trips
 
         // Find active trip or next trip from lightweight trip info (no N+1 queries!)
         var activeIndex = -1
         for (i in tripEntities.indices) {
             val trip = tripEntities[i]
-            val sSec = parseSeconds(trip.startTime)
-            val eSec = parseSeconds(trip.endTime)
+            val sSec = ServiceDay.serviceSeconds(trip.startTime)
+            val eSec = ServiceDay.serviceSeconds(trip.endTime)
             if (currentSec in sSec..eSec) {
                 activeIndex = i
                 break
@@ -147,7 +152,7 @@ class TimetableRepository(
         // If no trip is currently in-transit, find next upcoming trip
         if (activeIndex == -1) {
             for (i in tripEntities.indices) {
-                val sSec = parseSeconds(tripEntities[i].startTime)
+                val sSec = ServiceDay.serviceSeconds(tripEntities[i].startTime)
                 if (currentSec < sSec) {
                     activeIndex = i
                     break
@@ -173,14 +178,16 @@ class TimetableRepository(
             }
         }
 
-        val liveLocation = calculateLiveLocation(activeTripWithStops, currentTimeStr)
+        val liveLocation = calculateLiveLocation(activeTripWithStops, currentTimeStr, dayOffset)
 
         TrainTrackingData(
             trainNo = paddedNo,
-            timetableName = timetable.name,
+            timetableName = service.timetableName,
             trips = tripsWithStops,
             activeTripIndex = activeIndex,
-            liveLocation = liveLocation
+            liveLocation = liveLocation,
+            serviceDate = service.date,
+            serviceEndSec = service.endSec
         )
     }
 
@@ -188,9 +195,10 @@ class TimetableRepository(
         dao.getStopsForTrip(tripId, direction)
     }
 
-    fun calculateLiveLocation(tripWithStops: TripWithStops, currentTimeStr: String): TrainLiveLocation {
+    /** @param dayOffset calendar days since the trip's service date: 1 when following an overnight trip after midnight */
+    fun calculateLiveLocation(tripWithStops: TripWithStops, currentTimeStr: String, dayOffset: Int = 0): TrainLiveLocation {
         val stops = tripWithStops.stops
-        val currentSec = parseSeconds(currentTimeStr)
+        val currentSec = ServiceDay.clockSeconds(currentTimeStr) + dayOffset * ServiceDay.SECONDS_PER_DAY
         val timedStops = stops.mapIndexed { idx, st -> Pair(idx, st) }.filter { it.second.departureTime != null }
 
         if (timedStops.isEmpty()) {
@@ -206,8 +214,8 @@ class TimetableRepository(
 
         val firstStop = timedStops.first()
         val lastStop = timedStops.last()
-        val startSec = parseSeconds(firstStop.second.departureTime)
-        val endSec = parseSeconds(lastStop.second.departureTime)
+        val startSec = ServiceDay.serviceSeconds(firstStop.second.departureTime)
+        val endSec = ServiceDay.serviceSeconds(lastStop.second.departureTime)
 
         if (currentSec < startSec) {
             val diffMins = ((startSec - currentSec) / 60).coerceAtLeast(1)
@@ -235,8 +243,8 @@ class TimetableRepository(
         for (i in 0 until timedStops.size - 1) {
             val s1 = timedStops[i]
             val s2 = timedStops[i + 1]
-            val t1 = parseSeconds(s1.second.departureTime)
-            val t2 = parseSeconds(s2.second.departureTime)
+            val t1 = ServiceDay.serviceSeconds(s1.second.departureTime)
+            val t2 = ServiceDay.serviceSeconds(s2.second.departureTime)
 
             if (currentSec in t1..t2) {
                 val span = (t2 - t1).coerceAtLeast(1)
@@ -283,13 +291,35 @@ class TimetableRepository(
         )
     }
 
-    private fun parseSeconds(timeStr: String?): Int {
-        if (timeStr.isNullOrBlank()) return 0
-        val parts = timeStr.trim().split(":")
-        val h = parts.getOrNull(0)?.toIntOrNull() ?: 0
-        val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
-        val s = parts.getOrNull(2)?.toIntOrNull() ?: 0
-        return h * 3600 + m * 60 + s
+    private class TrainService(
+        val date: Date,
+        val timetableName: String,
+        val trips: List<TrainTripInfo>
+    ) {
+        val endSec: Int = trips.maxOf { ServiceDay.serviceSeconds(it.endTime) }
+    }
+
+    /** All trips [cleanNo] makes in the service starting on [date], in running order. */
+    private fun loadTrainService(cleanNo: String, paddedNo: String, date: Date): TrainService? {
+        val timetable = dao.getTimetableByName(getEffectiveTimetableNameForDate(date))
+            ?: dao.getAllTimetables().maxByOrNull { it.id }
+            ?: return null
+        val trips = dao.getTripsForTrain(timetable.id, cleanNo, paddedNo)
+            .map(::withActualEndpoints)
+            .sortedBy { ServiceDay.serviceSeconds(it.startTime) }
+        return if (trips.isEmpty()) null else TrainService(date, timetable.name, trips)
+    }
+
+    /**
+     * The trip query reports the earliest and latest clock time as start and end. For a trip that crosses
+     * midnight those are not its endpoints (23:39 -> 00:18 comes back as 00:18 -> 23:39), which made it look
+     * active all day, so read the real first and last stop instead.
+     */
+    private fun withActualEndpoints(trip: TrainTripInfo): TrainTripInfo {
+        val crossesMidnight = ServiceDay.isAfterMidnight(trip.startTime) && !ServiceDay.isAfterMidnight(trip.endTime)
+        if (!crossesMidnight) return trip
+        val times = dao.getStopsForTrip(trip.id, trip.direction).mapNotNull { it.departureTime }
+        return trip.copy(startTime = times.first(), endTime = times.last())
     }
 }
 
@@ -320,5 +350,9 @@ data class TrainTrackingData(
     val timetableName: String,
     val trips: List<TripWithStops>,
     val activeTripIndex: Int,
-    val liveLocation: TrainLiveLocation
+    val liveLocation: TrainLiveLocation,
+    /** Date whose timetable these trips belong to; yesterday while an overnight trip is still running */
+    val serviceDate: Date,
+    /** When this train's service ends, in seconds since 00:00 of [serviceDate] */
+    val serviceEndSec: Int
 )

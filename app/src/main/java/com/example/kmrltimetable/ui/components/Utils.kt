@@ -1,5 +1,6 @@
 package com.example.kmrltimetable.ui.components
 
+import com.example.kmrltimetable.data.repository.ServiceDay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -15,6 +16,10 @@ fun getCountdownMillis(targetTimeStr: String, current: Date): Long {
         cal.set(Calendar.MINUTE, tCal.get(Calendar.MINUTE))
         cal.set(Calendar.SECOND, tCal.get(Calendar.SECOND))
         cal.set(Calendar.MILLISECOND, 0)
+
+        // During the day, a time just after midnight is still to come tonight, not already gone
+        val nowIsAfterMidnight = ServiceDay.isAfterMidnight(targetFormat.format(current))
+        if (ServiceDay.isAfterMidnight(targetTimeStr) && !nowIsAfterMidnight) cal.add(Calendar.DAY_OF_YEAR, 1)
         
         return cal.timeInMillis - current.time
     } catch(e: Exception) { return Long.MIN_VALUE }
@@ -31,6 +36,11 @@ fun isTrainValidUpcoming(departureTimeStr: String, current: Date): Boolean {
     val diff = getCountdownMillis(departureTimeStr, current)
     return diff > -60_000L
 }
+
+/** Trains still to come, soonest first. */
+fun <T> upcomingTrains(trains: List<T>, current: Date, departureTime: (T) -> String): List<T> =
+    trains.filter { isTrainValidUpcoming(departureTime(it), current) }
+        .sortedBy { getCountdownMillis(departureTime(it), current) }
 
 fun isTrainDeparted(departureTimeStr: String, current: Date): Boolean {
     val diff = getCountdownMillis(departureTimeStr, current)
@@ -67,6 +77,11 @@ fun getCountdownFormattedMins(targetTimeStr: String, current: Date): String {
     }
 }
 
+/** Counts seconds for the last hour, and shows hours and minutes before that. */
+fun getCountdownForCard(targetTimeStr: String, current: Date): String =
+    if (getCountdownMillis(targetTimeStr, current) >= 3_600_000L) getCountdownFormattedMins(targetTimeStr, current)
+    else getCountdownFormatted(targetTimeStr, current)
+
 fun getDurationStr(dep: String, arr: String): String {
     val format = SimpleDateFormat("HH:mm:ss", Locale.US)
     try {
@@ -85,8 +100,9 @@ fun isRevenueService(terminalDepartureTime: String, stationDepartureTime: String
     
     // To be revenue, it must depart the current station AT OR AFTER morning start
     // AND it must have departed the terminal AT OR BEFORE evening end
-    val afterMorningStart = stationDepartureTime >= morningStart
-    val beforeEveningEnd = terminalDepartureTime <= eveningEnd
+    // Service-day seconds, so 00:18 counts as late at night rather than early in the morning
+    val afterMorningStart = ServiceDay.serviceSeconds(stationDepartureTime) >= ServiceDay.clockSeconds(morningStart)
+    val beforeEveningEnd = ServiceDay.serviceSeconds(terminalDepartureTime) <= ServiceDay.clockSeconds(eveningEnd)
 
     return afterMorningStart && beforeEveningEnd
 }

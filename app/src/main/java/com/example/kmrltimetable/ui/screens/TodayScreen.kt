@@ -22,9 +22,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kmrltimetable.data.model.MetroPlatform
+import com.example.kmrltimetable.ui.TimetableUiState
 import com.example.kmrltimetable.ui.TimetableViewModel
 import com.example.kmrltimetable.ui.components.*
 import com.example.kmrltimetable.ui.theme.KmrlTeal
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun TodayScreen(
@@ -46,7 +51,9 @@ fun TodayScreen(
     val currentTime by viewModel.currentTime.collectAsState()
     val scrollState = rememberScrollState()
 
-    LaunchedEffect(Unit) {
+    // Reload when the calendar day changes while the app stays open
+    val today = remember(currentTime) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(currentTime) }
+    LaunchedEffect(today) {
         viewModel.refreshUpcomingTrains()
     }
 
@@ -67,12 +74,11 @@ fun TodayScreen(
 
         // --- IN-APP UPDATE NOTIFICATION BANNER (When newer release build is on server) ---
         availableUpdateInfo?.let { updateInfo ->
-            val context = androidx.compose.ui.platform.LocalContext.current
             Spacer(modifier = Modifier.height(10.dp))
             InAppUpdateAlertCard(
                 updateInfo = updateInfo,
                 onViewChangelogClick = { onViewUpdateChangelog(updateInfo) },
-                onUpdateClick = { openDownloadUrl(context, updateInfo.downloadUrl) }
+                onUpdateClick = { onViewUpdateChangelog(updateInfo) }
             )
         }
 
@@ -88,13 +94,6 @@ fun TodayScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // --- PROFESSIONAL SCHEDULE-BASED DISCLAIMER ---
-        ScheduleNoticeDisclaimerCard()
-
-        Spacer(modifier = Modifier.height(10.dp))
-        TimetableStatusCard(uiState.activeTimetableName)
-        Spacer(modifier = Modifier.height(14.dp))
-
         // --- STATION SELECTOR ---
         StationSelectorCard(
             stations = stations,
@@ -106,6 +105,9 @@ fun TodayScreen(
         )
 
         Spacer(modifier = Modifier.height(14.dp))
+
+        // --- NEXT TRAIN ON THE SELECTED ROUTE ---
+        NextTrainOnRoute(uiState, currentTime)
 
         // --- FIND TRAINS BUTTON ---
         if (uiState.fromStation != null && uiState.toStation != null) {
@@ -119,7 +121,7 @@ fun TodayScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = KmrlTeal)
             ) {
                 Text(
-                    "FIND TRAINS",
+                    "SEE ALL TRAINS",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
@@ -132,6 +134,7 @@ fun TodayScreen(
 
         // --- LIVE TRAIN TRACKER CARD ---
         LiveTrainSearchCard(
+            trainNumbers = uiState.trainNumbersToday,
             onTrackTrainClick = onTrackTrainClick
         )
 
@@ -149,7 +152,49 @@ fun TodayScreen(
                 CircularProgressIndicator(color = KmrlTeal)
             }
         }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        TimetableStatusCard(uiState.activeTimetableName)
+        Spacer(modifier = Modifier.height(10.dp))
+        ScheduleNoticeDisclaimerCard()
     }
+}
+
+/** The next departure for the chosen route, so the most common question is answered without another tap. */
+@Composable
+private fun NextTrainOnRoute(uiState: TimetableUiState, currentTime: Date) {
+    val from = uiState.fromStation ?: return
+    val to = uiState.toStation ?: return
+    if (from.id == to.id || uiState.allTrainsToday.isEmpty()) return
+
+    val next = remember(uiState.allTrainsToday, currentTime) {
+        upcomingTrains(uiState.allTrainsToday, currentTime) { it.departureTime }.firstOrNull()
+    }
+    if (next == null) {
+        Text(
+            "No more trains on this route today.",
+            modifier = Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Next train • Train ${next.trainNo}",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            PlatformBadge(MetroPlatform.forRoute(from.id, to.id))
+        }
+        Spacer(Modifier.height(8.dp))
+        NextTrainCard(next, currentTime, isTomorrow = false)
+    }
+    Spacer(Modifier.height(12.dp))
 }
 
 @Composable
@@ -188,10 +233,10 @@ fun ScheduleNoticeDisclaimerCard(
 
 @Composable
 fun LiveTrainSearchCard(
+    trainNumbers: List<String>,
     onTrackTrainClick: (String) -> Unit
 ) {
     var trainInput by remember { mutableStateOf("") }
-    val quickPills = listOf("01", "02", "03", "04", "05", "06", "07", "08")
 
     Card(
         modifier = Modifier
@@ -261,34 +306,27 @@ fun LiveTrainSearchCard(
                 )
             )
 
-            // Quick Selection Pills
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            // Every train in today's timetable, one tap to track
+            if (trainNumbers.isNotEmpty()) {
                 Text(
-                    "Quick Pick: ",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp
+                    "Running today",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                androidx.compose.foundation.lazy.LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(quickPills.size) { i ->
-                        val pill = quickPills[i]
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(trainNumbers.size) { i ->
+                        val number = trainNumbers[i].padStart(2, '0')
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (trainInput == pill || trainInput == pill.trimStart('0')) KmrlTeal.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, if (trainInput == pill) KmrlTeal else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                            modifier = Modifier.clickable { trainInput = pill }
+                            onClick = { onTrackTrainClick(number) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Text(
-                                text = pill,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (trainInput == pill) KmrlTeal else MaterialTheme.colorScheme.onSurface
+                                text = number,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }

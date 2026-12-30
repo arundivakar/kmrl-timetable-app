@@ -274,12 +274,12 @@ fun AdminDashboardScreen(
             // Tab bar
             SecondaryTabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = Color.White,
+                containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = KmrlTeal
             ) {
                 tabs.forEachIndexed { index, title ->
                     Tab(selected = selectedTab == index, onClick = { selectedTab = index }) {
-                        Text(title, modifier = Modifier.padding(vertical = 12.dp), fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal)
+                        Text(title, modifier = Modifier.padding(vertical = 12.dp), color = if (selectedTab == index) KmrlTeal else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
@@ -373,7 +373,7 @@ fun CalendarTab(viewModel: AdminViewModel, uiState: AdminUiState) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.size(8.dp).background(Color(0xFF7B1FA2), CircleShape))
+                                Box(modifier = Modifier.size(8.dp).background(sundayAccent(), CircleShape))
                                 Spacer(Modifier.width(8.dp))
                                 Text("Default Sunday", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                             }
@@ -381,7 +381,7 @@ fun CalendarTab(viewModel: AdminViewModel, uiState: AdminUiState) {
                             Text(
                                 text = uiState.sundayDefault ?: "Not set",
                                 fontSize = 12.sp,
-                                color = Color(0xFF7B1FA2),
+                                color = sundayAccent(),
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(start = 16.dp)
                             )
@@ -828,7 +828,7 @@ fun TimetablesTab(uiState: AdminUiState, viewModel: AdminViewModel) {
                     ) {
                         val stripeColor = when (timetable.type.uppercase()) {
                             "WEEKDAY" -> KmrlTeal
-                            "SUNDAY" -> Color(0xFF7B1FA2)
+                            "SUNDAY" -> sundayAccent()
                             "FESTIVAL" -> Color(0xFFE65100)
                             "SPECIAL" -> Color(0xFF00838F)
                             else -> KmrlTeal
@@ -885,13 +885,18 @@ fun TimetablesTab(uiState: AdminUiState, viewModel: AdminViewModel) {
     }
 }
 
+/** Purple marks Sunday timetables; the lighter tone keeps it readable on dark surfaces. */
+@Composable
+private fun sundayAccent(): Color = if (MaterialTheme.colorScheme.isDark) Color(0xFFBA68C8) else Color(0xFF7B1FA2)
+
 @Composable
 fun TypeBadge(type: String) {
+    val isDark = MaterialTheme.colorScheme.isDark
     val (bgColor, textColor) = when (type.uppercase()) {
         "WEEKDAY" -> Pair(KmrlTeal.copy(alpha = 0.15f), KmrlTeal)
-        "SUNDAY" -> Pair(Color(0xFF7B1FA2).copy(alpha = 0.15f), Color(0xFFBA68C8))
-        "FESTIVAL" -> Pair(Color(0xFFE65100).copy(alpha = 0.15f), Color(0xFFFFB74D))
-        "SPECIAL" -> Pair(Color(0xFF00838F).copy(alpha = 0.15f), Color(0xFF4DD0E1))
+        "SUNDAY" -> Pair(Color(0xFF7B1FA2).copy(alpha = 0.15f), sundayAccent())
+        "FESTIVAL" -> Pair(Color(0xFFE65100).copy(alpha = 0.15f), if (isDark) Color(0xFFFFB74D) else Color(0xFFB34700))
+        "SPECIAL" -> Pair(Color(0xFF00838F).copy(alpha = 0.15f), if (isDark) Color(0xFF4DD0E1) else Color(0xFF006978))
         else -> Pair(KmrlTeal.copy(alpha = 0.15f), KmrlTeal)
     }
     Surface(
